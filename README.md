@@ -92,10 +92,10 @@ Run the experiment notebook from top to bottom in the Python 3.13 kernel. Use a 
 
 ## Notebooks
 
-| Stage | Full notebook in Russian | English overview |
+| Stage | Russian notebook | English notebook |
 | --- | --- | --- |
-| Source audit | [Logs and track catalog](notebooks/01_data_overview_cloud.ipynb) | [Source audit overview](notebooks/01_data_overview_cloud_EN.ipynb) |
-| Spark EDA | [Data quality, engagement labels, and temporal split](notebooks/ds_plus_final_EDA.ipynb) | [EDA overview](notebooks/ds_plus_final_EDA_EN.ipynb) |
-| Model experiments | [Candidate generation, ranking, and model export](notebooks/ds_plus_final_experiments.ipynb) | [Experiments overview](notebooks/ds_plus_final_experiments_EN.ipynb) |
+| Source audit | [Logs and track catalog](notebooks/01_data_overview_cloud.ipynb) | [Logs and track catalog](notebooks/01_data_overview_cloud_EN.ipynb) |
+| Spark EDA | [Data quality, engagement labels, and temporal split](notebooks/ds_plus_final_EDA.ipynb) | [Data quality, engagement labels, and temporal split](notebooks/ds_plus_final_EDA_EN.ipynb) |
+| Model experiments | [Candidate generation, ranking, and model export](notebooks/ds_plus_final_experiments.ipynb) | [Candidate generation, ranking, and model export](notebooks/ds_plus_final_experiments_EN.ipynb) |
 
 The notebooks retain charts and results from the original runs. Individual event previews and environment-specific access details are omitted from the public copies.

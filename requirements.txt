@@ -1,0 +1,13 @@
+# Локальная тетрадь экспериментов, Python 3.13.14
+boto3==1.44.9
+catboost==1.2.10
+implicit==0.7.3
+ipykernel==7.3.0
+matplotlib==3.11.0
+mlflow==3.14.0
+numpy==2.5.0
+pandas==2.3.3
+pyarrow==24.0.0
+scipy==1.18.0
+threadpoolctl==3.6.0
+tqdm==4.68.3

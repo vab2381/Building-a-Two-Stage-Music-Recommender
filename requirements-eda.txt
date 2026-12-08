@@ -1,0 +1,8 @@
+# Версии учебного окружения EDA, Python 3.8.20.
+# PySpark предоставляется платформой вместе с Java и Hadoop.
+matplotlib==3.4.2
+numpy==1.23.5
+pandas==1.2.4
+Pillow==10.4.0
+pyarrow==4.0.0
+pyspark==3.3.2

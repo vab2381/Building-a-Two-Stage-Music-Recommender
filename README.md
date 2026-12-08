@@ -2,7 +2,23 @@
 
 [Русская версия](README_RU.md)
 
-Muse builds a personalized top 20 for the home-page recommendation block. Four generators retrieve tracks, and CatBoostRanker scores the merged candidate pool. The repository includes the data investigation, temporal split, model comparison, and weekly Airflow batch pipeline.
+## Business problem
+
+Help listeners discover music faster. The home-page recommendation block calls for a personalized top 20 refreshed by a batch pipeline.
+
+## Machine learning formulation
+
+Candidate retrieval is followed by a CatBoost ranking stage. Retrieval is assessed by recall and coverage, and rankers are compared using MAP@20 on the same held-out user group.
+
+## Data and preparation
+
+After deduplication, the listening log contained 46,241,587 events. A positive event is at least 50% playback of a track. The temporal split uses days 1–250, 251–275, and 276–301. The catalog frequency filter used the entire export and would need to be recomputed from history available at the prediction date for strict point-in-time evaluation.
+
+The offline experiments excluded previously played tracks. The batch DAG writes Parquet to S3 for users with listening history. Database export, a separate cold-start route, and explicit dislike filtering are outside the implemented DAG.
+
+## Experiments
+
+Compared Popular, ALS, AlbumArtist, and ItemKNN on the training history. Merged candidate lists by user–track pair and enriched them with generator, popularity, and user-history features. Compared five CatBoost configurations, then exercised the batch pipeline in a separate Airflow run.
 
 ## Results
 
@@ -22,21 +38,9 @@ On the held-out user group within the validation period, **CatBoostRanker reache
 
 Rankers trained on 6,564 users in `val` and shared a held-out evaluation group of 1,642 users. Precision, recall, and MAP were averaged over the 1,579 users with relevant tracks. The later temporal test set and an online A/B test remain unevaluated.
 
-## Notebooks
+## Practical conclusions
 
-| Stage | Full notebook in Russian | English overview |
-| --- | --- | --- |
-| Source audit | [Logs and track catalog](notebooks/01_data_overview_cloud.ipynb) | [Source audit overview](notebooks/01_data_overview_cloud_EN.ipynb) |
-| Spark EDA | [Data quality, engagement labels, and temporal split](notebooks/ds_plus_final_EDA.ipynb) | [EDA overview](notebooks/ds_plus_final_EDA_EN.ipynb) |
-| Model experiments | [Candidate generation, ranking, and model export](notebooks/ds_plus_final_experiments.ipynb) | [Experiments overview](notebooks/ds_plus_final_experiments_EN.ipynb) |
-
-The notebooks retain charts and results from the original runs. Individual event previews and environment-specific access details are omitted from the public copies.
-
-## Data and scope
-
-After deduplication, the listening log contained 46,241,587 events. A positive event is at least 50% playback of a track. The temporal split uses days 1–250, 251–275, and 276–301. The catalog frequency filter used the entire export and would need to be recomputed from history available at the prediction date for strict point-in-time evaluation.
-
-The offline experiments excluded previously played tracks. The batch DAG writes Parquet to S3 for users with listening history. Database export, a separate cold-start route, and explicit dislike filtering are outside the implemented DAG.
+The ranker improved the order of the recommendation list, while 1,639 users had no positive item in the merged candidate pool. Improving retrieval is necessary for that group. For a later time window, recompute catalog eligibility using only then-available history and assess cold start separately. The next sections provide the reproduction steps.
 
 ## Reproduce the experiments
 
@@ -85,3 +89,13 @@ On a Linux x86‑64 Python 3.12 worker without `implicit`, the DAG can load the 
 | `ranker/ranker_feature_importance.csv` | Feature importance on the held-out cohort |
 
 Run the experiment notebook from top to bottom in the Python 3.13 kernel. Use a new MLflow experiment name to keep a rerun separate. The last section exports the model and compares its local predictions with those from the model reloaded from MLflow. Git ignores `local/`.
+
+## Notebooks
+
+| Stage | Full notebook in Russian | English overview |
+| --- | --- | --- |
+| Source audit | [Logs and track catalog](notebooks/01_data_overview_cloud.ipynb) | [Source audit overview](notebooks/01_data_overview_cloud_EN.ipynb) |
+| Spark EDA | [Data quality, engagement labels, and temporal split](notebooks/ds_plus_final_EDA.ipynb) | [EDA overview](notebooks/ds_plus_final_EDA_EN.ipynb) |
+| Model experiments | [Candidate generation, ranking, and model export](notebooks/ds_plus_final_experiments.ipynb) | [Experiments overview](notebooks/ds_plus_final_experiments_EN.ipynb) |
+
+The notebooks retain charts and results from the original runs. Individual event previews and environment-specific access details are omitted from the public copies.

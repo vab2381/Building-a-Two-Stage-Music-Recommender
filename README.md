@@ -26,9 +26,9 @@ Rankers trained on 6,564 users in `val` and shared a held-out evaluation group o
 
 | Stage | Full notebook in Russian | English overview |
 | --- | --- | --- |
-| Source audit | [Logs and track catalog](notebooks/two_stage_music_recommendations_01_RU.ipynb) | [Source audit overview](notebooks/two_stage_music_recommendations_01_EN.ipynb) |
-| Spark EDA | [Data quality, engagement labels, and temporal split](notebooks/two_stage_music_recommendations_02_RU.ipynb) | [EDA overview](notebooks/two_stage_music_recommendations_02_EN.ipynb) |
-| Model experiments | [Candidate generation, ranking, and model export](notebooks/two_stage_music_recommendations_03_RU.ipynb) | [Experiments overview](notebooks/two_stage_music_recommendations_03_EN.ipynb) |
+| Source audit | [Logs and track catalog](notebooks/01_data_overview_cloud.ipynb) | [Source audit overview](notebooks/01_data_overview_cloud_EN.ipynb) |
+| Spark EDA | [Data quality, engagement labels, and temporal split](notebooks/ds_plus_final_EDA.ipynb) | [EDA overview](notebooks/ds_plus_final_EDA_EN.ipynb) |
+| Model experiments | [Candidate generation, ranking, and model export](notebooks/ds_plus_final_experiments.ipynb) | [Experiments overview](notebooks/ds_plus_final_experiments_EN.ipynb) |
 
 The notebooks retain charts and results from the original runs. Individual event previews and environment-specific access details are omitted from the public copies.
 
@@ -47,3 +47,41 @@ The offline experiments excluded previously played tracks. The batch DAG writes 
 ## Airflow batch pipeline
 
 The [DAG](dags/recsys_batch_inference.py) prepares history, generates candidates, builds features, and reranks them. It reads Arrow IPC inputs, the trained CatBoost model, and an ordered list of 23 features. It writes `uid`, `item_id`, `rank`, and `ranker_score` to Parquet. See [DAG configuration](dags/recsys/config.py) for Airflow Variables. Reproduction requires your own storage access, source data, and model artifacts.
+
+### Run the DAG
+
+1. Install the dependencies in Airflow and place `dags/` in the scheduler's DAG directory. Prepare the three Arrow IPC inputs, the model, and its ordered feature list.
+2. Set the Variables listed below in **Admin → Variables**. Replace `<bucket>` with your own bucket name.
+3. Unpause `recsys_batch_inference` and use **Trigger DAG**. The DAG cron schedule is `0 20 * * 0`.
+4. After all four tasks succeed, inspect the Parquet at `s3_published_recs_path`. Verify the rank sequence and uniqueness of user–track pairs. The recorded run produced 20 recommendations for each of 8,295 users.
+
+| Airflow Variable | Example or purpose |
+| --- | --- |
+| `s3_bucket_name` | Your bucket name |
+| `s3_access_key`, `s3_secret_key` | Credentials from your environment |
+| `s3_endpoint_url` | `https://storage.yandexcloud.net` |
+| `s3_listens_path` | `s3://<bucket>/data/recsys/airflow_inputs_v2/listens.arrow` |
+| `s3_likes_path` | `s3://<bucket>/data/recsys/airflow_inputs_v2/likes.arrow` |
+| `s3_item_features_path` | `s3://<bucket>/data/recsys/airflow_inputs_v2/item_features.arrow` |
+| `s3_recsys_work_dir` | `data/recsys/batch` |
+| `s3_model_key` | `data/recsys/ranker/catboost_best_model.pkl` |
+| `s3_features_path` | `data/recsys/ranker/ranker_features.json` |
+| `recsys_model_type` | `ranker` |
+| `s3_published_recs_path` | `data/recsys/ranker/recommendations.parquet` |
+
+On a Linux x86‑64 Python 3.12 worker without `implicit`, the DAG can load the wheel `implicit-0.7.3-cp312-cp312-manylinux2014_x86_64.whl` and `libgomp-bookworm-amd64.so.1` from the bucket prefix `data/recsys/dependencies/`. It verifies the files against its recorded checksums.
+
+### Experiment artifacts
+
+| Path under `local/artifacts/` | Contents |
+| --- | --- |
+| `candgen/all_candidates.parquet` | Merged candidates with sources, scores, and ranks |
+| `ranker/train.parquet` | Labeled pairs used to train the rankers |
+| `ranker/final_recommendations.parquet` | Top-20 recommendations for held-out users |
+| `metrics.csv` | Generator and ranker comparison on a shared cohort |
+| `ranker/best_model_metrics.csv` | Scores for the selected ranker |
+| `ranker/catboost_best_model.pkl` | Trained CatBoostRanker |
+| `ranker/ranker_features.json` | Ordered feature contract |
+| `ranker/ranker_feature_importance.csv` | Feature importance on the held-out cohort |
+
+Run the experiment notebook from top to bottom in the Python 3.13 kernel. Use a new MLflow experiment name to keep a rerun separate. The last section exports the model and compares its local predictions with those from the model reloaded from MLflow. Git ignores `local/`.

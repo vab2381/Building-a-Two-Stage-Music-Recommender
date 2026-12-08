@@ -26,9 +26,9 @@
 
 | Тетрадка | Что в ней смотреть | Окружение исходного прогона |
 | --- | --- | --- |
-| [Обзор источников](notebooks/two_stage_music_recommendations_01_RU.ipynb) | Схемы журналов и каталога, глубина прослушивания, согласованность лайков и прослушиваний | Jupyter и Spark на YARN |
-| [EDA и подготовка выборок](notebooks/two_stage_music_recommendations_02_RU.ipynb) | Дубликаты и пропуски, распределения активности, формирование таргета, объединение с каталогом и итоговые размеры `train`, `val`, `test` | Python 3.8.20, Spark 3.3.2 на YARN, Java 8u472, Hadoop 3.3.2 |
-| [Эксперименты](notebooks/two_stage_music_recommendations_03_RU.ipynb) | Popular, ALS, AlbumArtist и ItemKNN, сборка признаков, сравнение пяти ранкеров, важность признаков и экспорт модели | Python 3.13.14, PyArrow, CatBoost и MLflow |
+| [Обзор источников](notebooks/01_data_overview_cloud.ipynb) | Схемы журналов и каталога, глубина прослушивания, согласованность лайков и прослушиваний | Jupyter и Spark на YARN |
+| [EDA и подготовка выборок](notebooks/ds_plus_final_EDA.ipynb) | Дубликаты и пропуски, распределения активности, формирование таргета, объединение с каталогом и итоговые размеры `train`, `val`, `test` | Python 3.8.20, Spark 3.3.2 на YARN, Java 8u472, Hadoop 3.3.2 |
+| [Эксперименты](notebooks/ds_plus_final_experiments.ipynb) | Popular, ALS, AlbumArtist и ItemKNN, сборка признаков, сравнение пяти ранкеров, важность признаков и экспорт модели | Python 3.13.14, PyArrow, CatBoost и MLflow |
 
 В тетрадках сохранены графики и результаты исходных запусков. Из публичной версии убраны примеры индивидуальных записей и реквизиты доступа.
 
@@ -49,3 +49,41 @@
 [DAG](dags/recsys_batch_inference.py) последовательно подготавливает исторические данные, генерирует кандидатов, строит признаки и ранжирует выдачу. На вход подаются прослушивания, лайки и признаки треков в Arrow IPC, модель CatBoost и JSON со списком 23 признаков. На выходе — Parquet с колонками `uid`, `item_id`, `rank` и `ranker_score`.
 
 Имена переменных Airflow, пути к входам и параметры вывода описаны в [конфигурации DAG](dags/recsys/config.py). Для воспроизведения нужны доступ к хранилищу и собственные входные данные и артефакты модели. В публичном репозитории этих файлов нет.
+
+### Порядок запуска
+
+1. Установите зависимости в окружении Airflow и разместите каталог `dags/` в папке, которую сканирует scheduler. Подготовьте три файла Arrow IPC, модель и JSON со списком признаков.
+2. Задайте переменные в **Admin → Variables**. В таблице `<bucket>` означает ваш бакет. Для ключей используйте настройки своего окружения.
+3. Откройте `recsys_batch_inference` в списке DAG, снимите его с паузы и запустите **Trigger DAG**. Расписание в исходном DAG — `0 20 * * 0`.
+4. Убедитесь, что все четыре задачи получили статус `success`. Проверьте выходной Parquet по пути из `s3_published_recs_path`: на каждого пользователя приходится до 20 треков, ранги последовательны, пары «пользователь — трек» уникальны. В проверенном прогоне каждый пользователь получил ровно 20 рекомендаций.
+
+| Переменная Airflow | Пример значения или назначение |
+| --- | --- |
+| `s3_bucket_name` | Имя бакета |
+| `s3_access_key`, `s3_secret_key` | Ключ и секрет окружения |
+| `s3_endpoint_url` | `https://storage.yandexcloud.net` |
+| `s3_listens_path` | `s3://<bucket>/data/recsys/airflow_inputs_v2/listens.arrow` |
+| `s3_likes_path` | `s3://<bucket>/data/recsys/airflow_inputs_v2/likes.arrow` |
+| `s3_item_features_path` | `s3://<bucket>/data/recsys/airflow_inputs_v2/item_features.arrow` |
+| `s3_recsys_work_dir` | `data/recsys/batch` |
+| `s3_model_key` | `data/recsys/ranker/catboost_best_model.pkl` |
+| `s3_features_path` | `data/recsys/ranker/ranker_features.json` |
+| `recsys_model_type` | `ranker` |
+| `s3_published_recs_path` | `data/recsys/ranker/recommendations.parquet` |
+
+Для Linux-воркера x86‑64 с Python 3.12, если `implicit` отсутствует, исходный DAG предусматривает загрузку `implicit-0.7.3-cp312-cp312-manylinux2014_x86_64.whl` и `libgomp-bookworm-amd64.so.1` из префикса `data/recsys/dependencies/`. Перед использованием файлов DAG сверяет контрольные суммы.
+
+### Что сохраняет тетрадка экспериментов
+
+| Путь внутри `local/artifacts/` | Содержимое |
+| --- | --- |
+| `candgen/all_candidates.parquet` | Объединённые кандидаты с источниками, оценками и рангами |
+| `ranker/train.parquet` | Размеченные пары для обучения ранкеров |
+| `ranker/final_recommendations.parquet` | Топ-20 выбранного ранкера на отложенных пользователях |
+| `metrics.csv` | Сравнение генераторов и ранкеров на общей выборке |
+| `ranker/best_model_metrics.csv` | Метрики выбранного ранкера |
+| `ranker/catboost_best_model.pkl` | Обученный CatBoostRanker |
+| `ranker/ranker_features.json` | Признаки в порядке, ожидаемом моделью |
+| `ranker/ranker_feature_importance.csv` | Важность признаков на отложенной группе |
+
+Для локального прогона выберите ядро Python 3.13 и выполните ячейки экспериментов сверху вниз. При необходимости сохраните новый прогон под отдельным именем эксперимента в MLflow. Заключительный раздел тетрадки экспортирует модель и сверяет предсказания локальной копии с моделью, загруженной из MLflow. Папка `local/` исключена из Git.
